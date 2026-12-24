@@ -49,8 +49,13 @@ function getProfiler(name: string, fs: FileSystem): Profiler {
 
 /**
  * Get current memory usage
- * @returns Thread's memory usage in MB
+ * @returns Thread's memory usage in MB, or `NaN` if not available (browsers)
  */
-function getMemoryUsage() {
+function getMemoryUsage(): number {
+    if (
+        typeof process === 'undefined' ||
+        typeof process.memoryUsage !== 'function'
+    )
+        return NaN;
     return Math.floor(process.memoryUsage().rss / 1024 / 1024);
 }

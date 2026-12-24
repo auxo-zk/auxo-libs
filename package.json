@@ -13,31 +13,36 @@
         "cryptography"
     ],
     "type": "module",
-    "main": "./build/esm/src/index.js",
-    "types": "./build/types/src/index.d.ts",
+    "main": "./build/esm/index.js",
+    "types": "./build/esm/index.d.ts",
     "scripts": {
-        "build": "tsc --build tsconfig.esm.json tsconfig.cjs.json tsconfig.types.json && ./fix-export.sh",
-        "build:clean": "rm -rf build && rm package-lock.json && tsc --build tsconfig.esm.json tsconfig.cjs.json tsconfig.types.json && ./fix-export.sh",
+        "build": "rm -rf build && tsc --build tsconfig.esm.json tsconfig.cjs.json && ./fix-export.sh",
         "buildw": "tsc --watch",
-        "scripts": "tsc --build tsconfig.json tsconfig.cjs.json tsconfig.types.json && ./fix-export.sh && node",
+        "scripts": "npm run build && node",
         "coverage": "node --experimental-vm-modules node_modules/jest/bin/jest.js --coverage",
         "format": "prettier --write --ignore-unknown **/*",
         "prepare": "husky install",
+        "prepack": "npm run build",
         "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js",
         "testw": "node --experimental-vm-modules node_modules/jest/bin/jest.js --watch",
         "lint": "npx eslint src/* --fix"
     },
     "exports": {
-        "types": "./build/types/src/index.d.ts",
         "node": {
-            "require": "./build/cjs/src/index.js",
-            "import": "./build/esm/src/index.js"
+            "require": {
+                "types": "./build/cjs/index.d.ts",
+                "default": "./build/cjs/index.js"
+            },
+            "import": {
+                "types": "./build/esm/index.d.ts",
+                "default": "./build/esm/index.js"
+            }
         },
-        "default": "./build/esm/src/index.js"
+        "types": "./build/esm/index.d.ts",
+        "default": "./build/esm/index.js"
     },
     "files": [
-        "build/*",
-        "build/**/*.map"
+        "build"
     ],
     "lint-staged": {
         "**/*": [
@@ -56,11 +61,15 @@
         "husky": "^7.0.1",
         "jest": "^28.1.3",
         "lint-staged": "^11.0.1",
+        "o1js": "3.1.0",
         "prettier": "^2.3.2",
         "ts-jest": "^28.0.8",
         "typescript": "^5.4"
     },
-    "dependencies": {
-        "o1js": "3.1.0"
+    "peerDependencies": {
+        "o1js": "^3.1.0"
+    },
+    "engines": {
+        "node": ">=22.19.5"
     }
 }
