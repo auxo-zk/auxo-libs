@@ -18,6 +18,7 @@ Verification keys change: recompile and redeploy your contracts.
 
 -   `DynamicArray`: `insert` works at the end and on empty arrays, `includes` ignores padding, `slice` and `shiftLeft` can return an empty array
 -   `getMemoryUsage`, and `logger.memoryUsage`, work in browsers
+-   `getProfiler().store()` creates the `profiler` folder if it doesn't exist
 -   The package includes documentation comments and correct types for CommonJS
 -   `updateActionState` no longer reverses its input
 

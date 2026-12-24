@@ -310,7 +310,7 @@ describe('Network', () => {
     });
 
     afterAll(async () => {
-        profiler.store();
+        await profiler.store();
     });
 });
 

@@ -39,6 +39,8 @@ type FileSystem = {
     appendFile(...args: any): Promise<void>;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     readFile(...args: any): Promise<any>;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    mkdir?(...args: any): Promise<any>;
 };
 
 type Profiler = {
@@ -46,7 +48,7 @@ type Profiler = {
     times: Record<string, any>;
     start: (label: string) => void;
     stop: () => Profiler;
-    store: () => void;
+    store: () => Promise<void>;
 };
 
 type Logger = {

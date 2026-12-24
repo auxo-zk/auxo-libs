@@ -42,6 +42,7 @@ function getProfiler(name: string, fs: FileSystem): Profiler {
                 totalTimePassed
             )} seconds to run the entire benchmark\n\n\n`;
 
+            await fs.mkdir?.('profiler', { recursive: true });
             await fs.appendFile(`profiler/${name}.md`, profilingData);
         },
     };
