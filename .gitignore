@@ -14,4 +14,6 @@ keys
 
 # O1JS
 caches
+babySteps-1e*.txt
+babySteps-1e*.bin
 profiler

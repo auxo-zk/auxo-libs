@@ -1,6 +1,6 @@
 {
     "name": "@auxo-dev/auxo-libs",
-    "version": "2.0.0",
+    "version": "2.1.0",
     "description": "",
     "author": "",
     "license": "Apache-2.0",
@@ -15,6 +15,13 @@
     "type": "module",
     "main": "./build/esm/index.js",
     "types": "./build/esm/index.d.ts",
+    "typesVersions": {
+        "*": {
+            "node": [
+                "./build/esm/node.d.ts"
+            ]
+        }
+    },
     "scripts": {
         "build": "rm -rf build && tsc --build tsconfig.esm.json tsconfig.cjs.json && ./fix-export.sh",
         "buildw": "tsc --watch",
@@ -28,18 +35,30 @@
         "lint": "npx eslint src/* --fix"
     },
     "exports": {
-        "node": {
+        ".": {
+            "node": {
+                "require": {
+                    "types": "./build/cjs/index.d.ts",
+                    "default": "./build/cjs/index.js"
+                },
+                "import": {
+                    "types": "./build/esm/index.d.ts",
+                    "default": "./build/esm/index.js"
+                }
+            },
+            "types": "./build/esm/index.d.ts",
+            "default": "./build/esm/index.js"
+        },
+        "./node": {
             "require": {
-                "types": "./build/cjs/index.d.ts",
-                "default": "./build/cjs/index.js"
+                "types": "./build/cjs/node.d.ts",
+                "default": "./build/cjs/node.js"
             },
             "import": {
-                "types": "./build/esm/index.d.ts",
-                "default": "./build/esm/index.js"
+                "types": "./build/esm/node.d.ts",
+                "default": "./build/esm/node.js"
             }
-        },
-        "types": "./build/esm/index.d.ts",
-        "default": "./build/esm/index.js"
+        }
     },
     "files": [
         "build"

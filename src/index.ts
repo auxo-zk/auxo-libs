@@ -9,6 +9,7 @@ export {
     PublicKeyDynamicArray,
     DynamicArray,
 } from './DynamicArray.js';
+export * as ECElGamal from './ecelgamal/index.js';
 export { IpfsHash } from './IpfsHash.js';
 export { StaticArray } from './StaticArray.js';
 export * as Utils from './utils/index.js';

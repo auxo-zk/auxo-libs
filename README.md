@@ -27,12 +27,48 @@ This library provides shared resources for our packages, such as custom provable
 
 3. **DynamicArray**: Custom provable data structure for dynamic-length arrays with different provable type: Bool, Bit255, Field, Group, PublicKey, Scalar.
 
-4. **Utils**: Services can request to use generated keys for their use cases.
+4. **ECElGamal**: EC-ElGamal encryption, with ZK programs that prove correct encryption and decryption. `HashEncoding` encrypts any field elements, `PointEncoding` is additively homomorphic for small values, and `Lib` has the functions to use inside or outside circuits.
+
+5. **Utils**: Services can request to use generated keys for their use cases.
 
 -   Benchmark
 -   Mina account's config
 -   Network interaction
 -   zkApp's helpers
+
+## Encryption
+
+```ts
+import { Field, Poseidon } from 'o1js';
+import { ECElGamal } from '@auxo-dev/auxo-libs';
+
+const { Lib, HashEncoding } = ECElGamal;
+const context = Poseidon.hash([...sender.toFields(), session]);
+
+const cipher = Lib.encrypt([a, b], pubKey, Field.random(), { context });
+const { m } = Lib.decrypt(cipher, prvKey, { context }); // [a, b]
+
+// Prove the encryption of two values
+const { Input, Enc } = HashEncoding.createPrograms(2);
+```
+
+-   **Never reuse the random nonce.** Two encryptions with the same nonce reveal the differences of their values.
+-   **Set and check `context`.** Proofs are public, so anyone can submit a copy. A proof is only bound to a sender or a session if `context` is, and if the contract that verifies the proof checks it.
+-   **Use `Lib.scale` for points that can be zero.** In a circuit, o1js' `Group.scale` lets the prover choose the multiple of a zero point.
+-   **Homomorphic values must be small.** The programs do not prove a range, so check it if senders are not trusted.
+
+## Homomorphic decryption in Node.js
+
+Decrypting a homomorphic ciphertext is a search, which a precomputed baby step table speeds up. Helpers to save and load the table are in a Node.js-only entry:
+
+```ts
+import { ECElGamal } from '@auxo-dev/auxo-libs';
+import { prepareBabySteps, loadBabySteps } from '@auxo-dev/auxo-libs/node';
+
+await prepareBabySteps(10 ** 6, 'babySteps-1e6.bin'); // once
+const table = await loadBabySteps('babySteps-1e6.bin');
+const value = ECElGamal.Lib.babyStepGiantStep(point, table, 1n, 10n ** 12n);
+```
 
 ## How to build
 
