@@ -2,6 +2,7 @@ import {
     Bool,
     Field,
     Poseidon,
+    Provable,
     Reducer,
     Scalar,
     SmartContract,
@@ -84,5 +85,21 @@ describe('StaticArray', () => {
                         .flat(),
                 ])
             );
+    });
+
+    it('Should only set within the array', async () => {
+        class FieldArray extends StaticArray(Field, LENGTH) {}
+        const set = (index: number) =>
+            Provable.runAndCheck(() => {
+                const i = Provable.witness(Field, () => Field(index));
+                const arr = new FieldArray();
+                arr.set(i, Field(9));
+                arr.get(i).assertEquals(9);
+            });
+        await set(0);
+        await set(LENGTH - 1);
+        await expect(set(LENGTH)).rejects.toThrow('index exceeds');
+        await expect(set(-1)).rejects.toThrow('index exceeds');
+        expect(() => new FieldArray().set(Field(LENGTH), Field(9))).toThrow();
     });
 });

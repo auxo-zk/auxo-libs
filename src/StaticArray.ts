@@ -48,8 +48,15 @@ function StaticArray<T>(type: ProvablePure<T>, length: number) {
             return Provable.switch(mask, type, this.values);
         }
 
+        /**
+         * Set the value at `index`, which must be less than the array length.
+         */
         public set(index: Field, value: T): void {
             const mask = this.indexMask(index);
+            mask.reduce(
+                (sum, m) => sum.add(m.toField()),
+                Field(0)
+            ).assertEquals(Field(1), 'StaticArray: index exceeds maximum size');
             for (let i = 0; i < this.values.length; i++) {
                 this.values[i] = Provable.switch(
                     [mask[i], mask[i].not()],

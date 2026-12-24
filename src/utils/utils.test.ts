@@ -9,7 +9,6 @@ import {
     SmartContract,
     State,
     TokenId,
-    UInt64,
     ZkProgram,
     method,
     state,
@@ -30,12 +29,7 @@ import {
 } from './network.js';
 import { FeePayer, TX_FEE, ZkApp } from './constants.js';
 import { getProfiler } from './benchmark.js';
-import {
-    divExact,
-    fieldXOR,
-    fromUInt64ToScalar,
-    getBitLength,
-} from './math.js';
+import { divExact, fieldXOR, getBitLength } from './math.js';
 import { checkInvalidAction, updateActionState } from './zkApp.js';
 
 describe('Network', () => {
@@ -55,7 +49,7 @@ describe('Network', () => {
 
         @method
         async testWithSender(value1: Field, value2: Field) {
-            this.sender.getAndRequireSignatureV2();
+            this.sender.getAndRequireSignature();
             value1.assertEquals(value2);
             this.num.set(value1);
             this.reducer.dispatch(value1);
@@ -312,7 +306,7 @@ describe('Network', () => {
 
     it('Should fetch state', async () => {
         let state = await fetchZkAppState(testZkApp1.key.publicKey);
-        expect(state.length).toEqual(8);
+        expect(state.length).toEqual(32);
     });
 
     afterAll(async () => {
@@ -321,25 +315,6 @@ describe('Network', () => {
 });
 
 describe('Math', () => {
-    it('Should convert UInt64 to Scalar', async () => {
-        expect(fromUInt64ToScalar(UInt64.from(0)).toBigInt()).toEqual(0n);
-        expect(fromUInt64ToScalar(UInt64.from(123456789)).toBigInt()).toEqual(
-            123456789n
-        );
-        expect(
-            fromUInt64ToScalar(UInt64.from(UInt64.MAXINT())).toBigInt()
-        ).toEqual(UInt64.MAXINT().toBigInt());
-    });
-    it('Should convert UInt64 to Scalar', async () => {
-        expect(fromUInt64ToScalar(UInt64.from(0)).toBigInt()).toEqual(0n);
-        expect(fromUInt64ToScalar(UInt64.from(123456789)).toBigInt()).toEqual(
-            123456789n
-        );
-        expect(
-            fromUInt64ToScalar(UInt64.from(UInt64.MAXINT())).toBigInt()
-        ).toEqual(UInt64.MAXINT().toBigInt());
-    });
-
     it('Should get correct bit length', async () => {
         expect(getBitLength(0)).toEqual(1);
         expect(getBitLength(1)).toEqual(1);
@@ -373,5 +348,15 @@ describe('Math', () => {
         expect(fieldXOR(fieldXOR(f1, f2), f2).toBigInt()).toEqual(
             f1.toBigInt()
         );
+    });
+});
+
+describe('ZkApp', () => {
+    it('Should not modify the actions when updating action state', () => {
+        const actions = [[Field(1)], [Field(2)]];
+        const first = updateActionState(Reducer.initialActionState, actions);
+        const second = updateActionState(Reducer.initialActionState, actions);
+        expect(second.toBigInt()).toEqual(first.toBigInt());
+        expect(actions.flat().map(Number)).toEqual([1, 2]);
     });
 });

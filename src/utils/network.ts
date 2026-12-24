@@ -422,6 +422,12 @@ async function deployZkAppsDeprecated(
     return result;
 }
 
+/**
+ * Deploy zkApps on the tokens of other zkApps.
+ *
+ * Signs with the keys of the token owners, so owners can restrict `access` to
+ * `Permissions.proofOrSignature()`, but not to `Permissions.proof()`.
+ */
 async function deployZkAppsWithToken(
     zkAppPairs: {
         owner: ZkApp;
@@ -457,15 +463,17 @@ async function deployZkAppsWithToken(
                     [e.owner.key.publicKey.toBase58()]: e.owner.contract,
                 });
             });
-            Object.values(ownerSet).map((e) =>
-                AccountUpdate.attachToTransaction(e.self)
-            );
+            Object.values(ownerSet).map((e) => {
+                e.requireSignature();
+                AccountUpdate.attachToTransaction(e.self);
+            });
         }
     );
     let result = await sendTx(
         await tx.sign([
             feePayer.sender.privateKey,
             ...zkAppPairs.map((e) => e.user.key.privateKey),
+            ...zkAppPairs.map((e) => e.owner.key.privateKey),
         ]),
         waitForBlock,
         options

@@ -23,13 +23,11 @@ This library provides shared resources for our packages, such as custom provable
 
 1. **Bit255**: Custom provable data structure for storing a 255-bit string.
 
-2. **CustomScalar**: Custom provable data structure for storing Scalar as Field[], using only 2 Field instead of 256 Field.
+2. **IpfsHash**: Custom provable data structure for storing CID (v1) of files stored on IPFS.
 
-3. **IpfsHash**: Custom provable data structure for storing CID (v1) of files stored on IPFS.
+3. **DynamicArray**: Custom provable data structure for dynamic-length arrays with different provable type: Bool, Bit255, Field, Group, PublicKey, Scalar.
 
-4. **DynamicArray**: Custom provable data structure for dynamic-length arrays with different provable type: Bool, Bit255, Field, Group, PublicKey, Scalar.
-
-5. **Utils**: Services can request to use generated keys for their use cases.
+4. **Utils**: Services can request to use generated keys for their use cases.
 
 -   Benchmark
 -   Mina account's config

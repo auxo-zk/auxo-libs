@@ -67,6 +67,18 @@ function DynamicArray<T>(type: ProvablePure<T>, maxLength: number) {
             return super.fromFields(fields) as _DynamicArray;
         }
 
+        /**
+         * Runs whenever an array is witnessed, e.g. as a method argument.
+         * The length is chosen by the prover, so it must be constrained.
+         */
+        static check(value: { length: Field; values: T[] }): void {
+            super.check(value);
+            value.length.assertLessThanOrEqual(
+                Field(maxLength),
+                'DynamicArray: length exceeds maximum size'
+            );
+        }
+
         static empty(length?: Field): _DynamicArray {
             const arr = new _DynamicArray();
             arr.length = length ?? Field(0);
@@ -101,8 +113,20 @@ function DynamicArray<T>(type: ProvablePure<T>, maxLength: number) {
             return Provable.switch(mask, type, this.values);
         }
 
+        /**
+         * Set the value at `index`, which must be less than `maxLength`.
+         * The index is deliberately not checked against `length`, so that an
+         * array can also be used as a fixed-size map.
+         */
         public set(index: Field, value: T): void {
             const mask = this.indexMask(index);
+            mask.reduce(
+                (sum, m) => sum.add(m.toField()),
+                Field(0)
+            ).assertEquals(
+                Field(1),
+                'DynamicArray: index exceeds maximum size'
+            );
             for (let i = 0; i < this.maxLength(); i++) {
                 this.values[i] = Provable.switch(
                     [mask[i], mask[i].not()],
@@ -165,6 +189,10 @@ function DynamicArray<T>(type: ProvablePure<T>, maxLength: number) {
             return newArr;
         }
 
+        /**
+         * Elements from `start` (inclusive) to `end` (exclusive).
+         * Requires `start <= end <= length`.
+         */
         public slice(start: Field, end: Field): this {
             const newArr = this.copy();
             newArr.shiftLeft(start);
@@ -173,27 +201,31 @@ function DynamicArray<T>(type: ProvablePure<T>, maxLength: number) {
         }
 
         public insert(index: Field, value: T): void {
-            const arr1 = this.slice(Field(0), index);
-            const arr2 = this.slice(index, this.length);
-            arr2.shiftRight(Field(1));
-            arr2.set(Field(0), value);
-            const concatArr = arr1.concat(arr2);
-            this.values = concatArr.values;
-            this.length = concatArr.length;
+            this.incrementLength(Field(1));
+            // inserting at the end (index == old length) is allowed
+            index.assertLessThan(
+                this.length,
+                'DynamicArray: insert index exceeds length'
+            );
+            const isIndex = this.indexMask(index);
+            const isBefore = this.lengthMask(index);
+            const old = this.values;
+            this.values = old.map((v, i) =>
+                Provable.if(
+                    isBefore[i],
+                    type,
+                    v,
+                    Provable.if(isIndex[i], type, value, old[i - 1] ?? value)
+                )
+            );
         }
 
         public includes(value: T): Bool {
-            let result = Field(0);
-            for (let i = 0; i < this.maxLength(); i++) {
-                result = result.add(
-                    Provable.if(
-                        _type.equals(this.values[i], value),
-                        Field(1),
-                        Field(0)
-                    )
-                );
-            }
-            return result.equals(Field(0)).not();
+            // only match actual elements, not the padding after them
+            const isElement = this.lengthMask(this.length);
+            return this.values
+                .map((v, i) => Provable.equal(type, v, value).and(isElement[i]))
+                .reduce((acc, found) => acc.or(found), Bool(false));
         }
 
         public assertIncludes(value: T): void {
@@ -201,7 +233,6 @@ function DynamicArray<T>(type: ProvablePure<T>, maxLength: number) {
         }
 
         public shiftLeft(n: Field): void {
-            n.equals(this.length).assertFalse();
             this.decrementLength(n);
 
             const nullArray = _DynamicArray.empty(n);
@@ -272,7 +303,20 @@ function DynamicArray<T>(type: ProvablePure<T>, maxLength: number) {
             return mask;
         }
 
+        /**
+         * Rejects "negative" amounts, i.e. field elements that wrap around,
+         * which would turn an increment into a decrement and vice versa.
+         * Doesn't cost constraints if `n` is constant.
+         */
+        public assertValidAmount(n: Field): void {
+            n.assertLessThanOrEqual(
+                Field(maxLength),
+                'DynamicArray: amount exceeds maximum size'
+            );
+        }
+
         public incrementLength(n: Field): void {
+            this.assertValidAmount(n);
             const newLength = this.length.add(n);
             // assert length + n <= maxLength
             let lengthLteMaxLength = Bool(false);
@@ -286,6 +330,7 @@ function DynamicArray<T>(type: ProvablePure<T>, maxLength: number) {
         }
 
         public decrementLength(n: Field): void {
+            this.assertValidAmount(n);
             this.length = this.length.sub(n);
             // make sure length did not underflow
             let newLengthFound = Bool(false);

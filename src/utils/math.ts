@@ -1,13 +1,6 @@
-import { Bool, Field, Gadgets, Scalar, UInt64 } from 'o1js';
+import { Bool, Field, Gadgets } from 'o1js';
 
-export { divExact, fieldXOR, fromUInt64ToScalar, getBitLength };
-
-/**
- * @deprecated Use `Scalar.fromField` instead.
- */
-function fromUInt64ToScalar(number: UInt64): Scalar {
-    return Scalar.fromBits(number.value.toBits());
-}
+export { divExact, fieldXOR, getBitLength };
 
 function getBitLength(N: number): number {
     return N == 0 ? 1 : Math.floor(Math.log2(N)) + 1;

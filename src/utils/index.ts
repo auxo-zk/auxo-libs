@@ -14,12 +14,7 @@ export {
     FetchedEvents,
 } from './constants.js';
 
-export {
-    divExact,
-    fieldXOR,
-    fromUInt64ToScalar,
-    getBitLength,
-} from './math.js';
+export { divExact, fieldXOR, getBitLength } from './math.js';
 
 export {
     randomAccounts,
@@ -46,7 +41,6 @@ export {
     checkInvalidAction,
     packNumberArray,
     requireCaller,
-    requireSignature,
     updateActionState,
     unpackNumberArray,
 } from './zkApp.js';

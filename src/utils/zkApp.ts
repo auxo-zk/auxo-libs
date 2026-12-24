@@ -6,6 +6,7 @@ import {
     Provable,
     PublicKey,
     SmartContract,
+    Struct,
     TokenId,
     Void,
 } from 'o1js';
@@ -20,13 +21,14 @@ export {
     checkInvalidAction,
     packNumberArray,
     requireCaller,
-    requireSignature,
     updateActionState,
     unpackNumberArray,
 };
 
+class RemainingActions extends Struct({ hash: Field, isEmpty: Bool }) {}
+
 function updateActionState(state: Field, action: Field[][]) {
-    let actionsHash = AccountUpdate.Actions.hash(action.reverse());
+    let actionsHash = AccountUpdate.Actions.hash([...action].reverse());
     return AccountUpdate.Actions.updateSequenceState(state, actionsHash);
 }
 
@@ -73,11 +75,19 @@ function checkInvalidAction(flag: Bool, check: Bool, message?: string) {
     return flag.or(check.not());
 }
 
-function requireSignature(address: PublicKey) {
-    AccountUpdate.createSigned(address);
-}
-
-function requireCaller(address: PublicKey, contract: SmartContract) {
+/**
+ * Require that `contract` is called by the account at `address`.
+ *
+ * The caller account MUST restrict its `access` permission, e.g. to
+ * `Permissions.proof()`. With the default permissions, anyone can put an
+ * unauthorized account update for `address` above the call and pass this check.
+ *
+ * `contract` also needs an existing account for the caller's token.
+ */
+function requireCaller(
+    address: PublicKey,
+    contract: SmartContract
+): AccountUpdate {
     contract.self.body.mayUseToken = AccountUpdate.MayUseToken.ParentsOwnToken;
     let update = AccountUpdate.create(
         contract.address,
@@ -118,6 +128,22 @@ function assertRollupFields(
     }
 }
 
+/**
+ * Check a rollup proof against the actions dispatched to a contract:
+ * - it starts from the current state and makes progress
+ * - it ends in a state that is part of the contract's action history
+ *
+ * The contract itself only goes through the actions *after* the ones covered
+ * by the proof, of which there can be up to `MAX_ROLLUP_ACTIONS` (counting
+ * account updates that dispatch actions). The proof can cover any number of
+ * them, so a larger backlog is processed by a proof that covers more actions.
+ *
+ * The rollup program MUST prove that `nextActionState` results from applying
+ * actions to `initialActionState`, see `updateActionState()`. This is not
+ * checked here.
+ *
+ * @param actions pending actions, starting from `curActionState`
+ */
 function assertRollupActions(
     proof: {
         initialActionState: Field;
@@ -130,34 +156,53 @@ function assertRollupActions(
     MAX_ROLLUP_ACTIONS: number,
     message?: string
 ) {
+    const { updateSequenceState } = AccountUpdate.Actions;
+    const prefix = message || '';
     assertRollupField(proof.initialActionState, curActionState, message);
-    let checkActionStateExists = Bool(false);
-    let nextActionState = curActionState;
-    let iter = actions.startIterating();
-    for (let i = 0; i < MAX_ROLLUP_ACTIONS; i++) {
-        let isEmpty = iter.isAtEnd();
-        let merkleActions = iter.next();
-        nextActionState = Provable.if(
+    proof.nextActionState.assertNotEquals(
+        curActionState,
+        prefix + ' incorrect next rollup state'
+    );
+
+    // The hashes don't have to be constrained: they are only accepted if they
+    // connect the proof to the latest action state
+    const remaining = Provable.witness(
+        Provable.Array(RemainingActions, MAX_ROLLUP_ACTIONS),
+        () => {
+            // the list is stored in reverse order
+            const hashes = [...actions.data.get()]
+                .reverse()
+                .map(({ element }) => element.hash);
+            let actionState = curActionState;
+            const covered = hashes.findIndex((hash) => {
+                actionState = updateSequenceState(actionState, hash);
+                return actionState.equals(proof.nextActionState).toBoolean();
+            });
+            if (covered === -1)
+                throw new Error(prefix + ' incorrect next rollup state');
+            const rest = hashes.slice(covered + 1);
+            if (rest.length > MAX_ROLLUP_ACTIONS)
+                throw new Error(
+                    prefix +
+                        ` too many remaining actions: ${rest.length} account updates after the proof, maximum is ${MAX_ROLLUP_ACTIONS}`
+                );
+            return Array.from({ length: MAX_ROLLUP_ACTIONS }, (_, i) => ({
+                hash: rest[i] ?? Field(0),
+                isEmpty: Bool(i >= rest.length),
+            }));
+        }
+    );
+
+    let actionState = proof.nextActionState;
+    for (const { hash, isEmpty } of remaining) {
+        actionState = Provable.if(
             isEmpty,
-            nextActionState,
-            AccountUpdate.Actions.updateSequenceState(
-                nextActionState,
-                merkleActions.hash
-            )
-        );
-        checkActionStateExists = checkActionStateExists.or(
-            Provable.if(
-                isEmpty,
-                Bool(false),
-                nextActionState.equals(proof.nextActionState)
-            )
+            actionState,
+            updateSequenceState(actionState, hash)
         );
     }
-    checkActionStateExists.assertTrue(
-        (message || '') + ' incorrect next rollup state'
-    );
-    nextActionState.assertEquals(
+    actionState.assertEquals(
         latestActionState,
-        (message || '') + ' incorrect action list'
+        prefix + ' incorrect action list'
     );
 }
