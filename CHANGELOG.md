@@ -1,5 +1,33 @@
 # Changelog
 
+## 2.2.0
+
+Existing verification keys don't change.
+
+### Added
+
+-   `MerkleStorage`: merged from `@auxo-dev/zkapp-offchain-storage`, whose previous classes and functions it replaces. It supports any number of levels and any height, drafts, saving and restoring, appending, setting many records and checking the root
+
+### Migrating from `zkapp-offchain-storage` 1.x
+
+Roots and witnesses stay the same if heights and hashes do.
+
+| 1.x                                                        | 2.2.0                                                                    |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `OneLevelStorage`, `TwoLevelStorage`, `ThreeLevelStorage`  | `MerkleStorage` with 1, 2 or 3 witness classes                           |
+| `KeyValueStorage`                                          | `MerkleStorage` with `MerkleWitness(255)`                                |
+| `getBestHeight`, `MTWitness*`, `NewMTWitness*`, `EmptyMT*` | `class MyWitness extends MerkleWitness(height) {}`                       |
+| `updateRawLeaf({ level1Index, level2Index }, leaf)`        | `set([i, j], record)`                                                    |
+| `updateLeaf`                                               | `setLeaf`                                                                |
+| `getLevel1Witness(i)`, `getLevel2Witness(i, j)`            | `getLevelWitness([i])`, `getLevelWitness([i, j])`                        |
+| `getWitness(i, j).level1`                                  | `getWitness([i, j])[0]`                                                  |
+| `leafs`                                                    | `entries()`, `get`, `getLeaf`                                            |
+| `updateInternal(i, emptyTree)`                             | Not needed. A tree is created with its first record                      |
+| `calculateLevel1Index`                                     | Calculate the index before calling the storage                           |
+| `AddressMap`, `ZkAppRef`                                   | `MerkleStorage<PublicKey, ...>`, and verify the witness in your contract |
+
+`getBestHeight` picked one of these heights: 2, 3, 4, 5, 6, 8, 10, 16, 32, 64, 128, 255. Use the same one to keep your roots.
+
 ## 2.1.0 (2026-12-24)
 
 ### Added

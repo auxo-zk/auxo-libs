@@ -29,7 +29,9 @@ This library provides shared resources for our packages, such as custom provable
 
 4. **ECElGamal**: EC-ElGamal encryption, with ZK programs that prove correct encryption and decryption. `HashEncoding` encrypts any field elements, `PointEncoding` is additively homomorphic for small values, and `Lib` has the functions to use inside or outside circuits.
 
-5. **Utils**: Services can request to use generated keys for their use cases.
+5. **MerkleStorage**: Off-chain Merkle storage with any number of levels, drafts, saving and restoring.
+
+6. **Utils**: Services can request to use generated keys for their use cases.
 
 -   Benchmark
 -   Mina account's config
@@ -69,6 +71,99 @@ await prepareBabySteps(10 ** 6, 'babySteps-1e6.bin'); // once
 const table = await loadBabySteps('babySteps-1e6.bin');
 const value = ECElGamal.Lib.babyStepGiantStep(point, table, 1n, 10n ** 12n);
 ```
+
+## Off-chain storage
+
+`MerkleStorage` is an off-chain copy of records whose Merkle root is stored on-chain, for zkApps, servers and clients.
+
+Extend `MerkleStorage` with the witness classes of your contract, and the hash of a record:
+
+```ts
+import { Field, MerkleWitness, PublicKey, Poseidon } from 'o1js';
+import { MerkleStorage } from '@auxo-dev/auxo-libs';
+
+class UserWitness extends MerkleWitness(21) {}
+
+class UserStorage extends MerkleStorage<PublicKey, [typeof UserWitness]> {
+    constructor() {
+        super(UserWitness);
+    }
+
+    calculateLeaf(user: PublicKey): Field {
+        return Poseidon.hash(user.toFields());
+    }
+}
+
+let storage = new UserStorage();
+storage.set(5, user);
+storage.append(anotherUser); // index 6
+storage.get(5);
+storage.getWitness(5); // UserWitness
+storage.assertRoot(contract.root.get()); // throws if it is different
+```
+
+| Method                                      | Description                                             |
+| ------------------------------------------- | ------------------------------------------------------- |
+| `set`, `setMany`, `append`                  | Add or replace records. `setMany` is faster than a loop |
+| `setLeaf`                                   | Set a hash when the record is unknown                   |
+| `get`, `getLeaf`, `entries`, `getNextIndex` | Read records and hashes                                 |
+| `root`, `getRoot`                           | Root of the storage, or of an inner tree                |
+| `getWitness`, `getLevelWitness`             | Witness of a record, or of only one level               |
+| `draft`, `commit`                           | Try changes before keeping them                         |
+| `save`, `load`                              | Convert to JSON and back                                |
+| `assertRoot`                                | Compare with the on-chain state                         |
+
+### Drafts
+
+Prepare the next transaction before the current one is included. A draft doesn't copy the trees, and can have its own drafts.
+
+```ts
+let draft = storage.draft();
+let witness = draft.getWitness(draft.getNextIndex());
+draft.append(user);
+// Once the transaction is included. To drop the changes, ignore the draft
+draft.commit();
+```
+
+A draft throws an error if its storage changed in the meantime. Fields added by a subclass are shared with its drafts, so keep data in records.
+
+### Saving
+
+```ts
+let snapshot = storage.save((user) => user.toBase58());
+await database.write(JSON.stringify(snapshot));
+
+let restored = new UserStorage();
+restored.load(snapshot, (json) => PublicKey.fromBase58(json));
+```
+
+`load` checks the root and all records, and changes nothing if the snapshot is incorrect.
+
+### Trees inside trees
+
+Pass a witness class for each level. Indexes and witnesses are arrays, starting from the root:
+
+```ts
+class MemberStorage extends MerkleStorage<
+    PublicKey,
+    [typeof CommitteeWitness, typeof MemberWitness]
+> {
+    constructor() {
+        super(CommitteeWitness, MemberWitness);
+    }
+    // ...
+}
+
+storage.set([committee, member], key);
+storage.append(key, [committee]);
+let [committeeWitness, memberWitness] = storage.getWitness([committee, member]);
+```
+
+Trees without any record have a leaf of zero. Use `getLevelWitness([committee])` to add the first record.
+
+### Large keys
+
+Use `MerkleWitness(255)` for keys with up to 254 bits, such as shifted hashes.
 
 ## How to build
 
