@@ -83,6 +83,8 @@ function checkInvalidAction(flag: Bool, check: Bool, message?: string) {
  * unauthorized account update for `address` above the call and pass this check.
  *
  * `contract` also needs an existing account for the caller's token.
+ *
+ * `prepareCaller()` does both when the caller is deployed.
  */
 function requireCaller(
     address: PublicKey,

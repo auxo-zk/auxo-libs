@@ -37,6 +37,10 @@ This library provides shared resources for our packages, such as custom provable
 -   Mina account's config
 -   Network interaction
 -   zkApp's helpers
+-   Permissions and state of other accounts
+-   Circuit helpers
+
+7. **ProcessPool**: Run jobs, such as proofs, in parallel processes (Node.js only).
 
 ## Encryption
 
@@ -164,6 +168,68 @@ Trees without any record have a leaf of zero. Use `getLevelWitness([committee])`
 ### Large keys
 
 Use `MerkleWitness(255)` for keys with up to 254 bits, such as shifted hashes.
+
+## Contracts that call each other
+
+`Utils.requireCaller` makes sure that a method is only called by one contract. It is only safe if that contract restricts its `access` permission, and it needs an account for the caller's token. `Utils.prepareCaller` does both when the caller is deployed:
+
+```ts
+import { AccountUpdate, Mina } from 'o1js';
+import { Utils } from '@auxo-dev/auxo-libs';
+
+// In a method of the callee
+Utils.requireCaller(this.caller.getAndRequireEquals(), this);
+
+// Deploy both contracts. Sign with the keys of both
+await Mina.transaction(sender, async () => {
+    AccountUpdate.fundNewAccount(sender, 3);
+    await caller.deploy();
+    await callee.deploy();
+    callee.caller.set(caller.address);
+    Utils.prepareCaller(caller, callee);
+});
+```
+
+-   **The caller's permissions can never change**, and plain payments to it are rejected. Pass other permissions as a third parameter: unsafe ones throw an error.
+-   **Read the state of another contract** with `Utils.requireState(address, { [position]: value })`, or `Utils.requireStateAt(address, position, value)` if the position is a variable.
+
+## Profiler
+
+```ts
+import * as fs from 'fs/promises';
+
+const profiler = Utils.getProfiler('my-run', fs, {
+    onRecord: ({ label, seconds }) => console.log(`${label}: ${seconds} s`),
+});
+// Calls can overlap, and labels can be repeated
+const proof = await profiler.measure('prove', () => MyProgram.prove(input));
+await profiler.store(); // appends a summary to profiler/my-run.md
+```
+
+## Parallel processes in Node.js
+
+`ProcessPool` runs each job in one of several processes. Data and results are strings.
+
+```ts
+import { fileURLToPath } from 'url';
+import { ProcessPool } from '@auxo-dev/auxo-libs/node';
+
+const worker = fileURLToPath(new URL('worker.js', import.meta.url));
+const pool = new ProcessPool(worker, 4);
+const results = await Promise.all(jobs.map(pool.run));
+pool.stop(); // after all jobs, unfinished ones never settle
+```
+
+```ts
+// worker.js replies once to each job
+process.on('message', async (job) => {
+    try {
+        process.send({ result: await prove(job) });
+    } catch (error) {
+        process.send({ error: String(error) });
+    }
+});
+```
 
 ## How to build
 

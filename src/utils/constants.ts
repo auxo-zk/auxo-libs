@@ -16,6 +16,8 @@ export {
     TX_FEE,
     FileSystem,
     Profiler,
+    ProfilerOptions,
+    ProfilerRun,
     Logger,
     Program,
     Config,
@@ -43,12 +45,32 @@ type FileSystem = {
     mkdir?(...args: any): Promise<any>;
 };
 
+/** Times in ms. Without `end`, the step did not finish */
+type ProfilerRun = { start: number; end?: number };
+
 type Profiler = {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    times: Record<string, any>;
+    /** All runs of each label, in the order they started */
+    times: Record<string, ProfilerRun[]>;
+    /** Start a step. Only one at a time, use `measure` for overlapping steps */
     start: (label: string) => void;
+    /** Stop the step of the latest `start` */
     stop: () => Profiler;
+    /** Measure a call, even if it throws. Calls can overlap */
+    measure: <T>(label: string, call: () => Promise<T>) => Promise<T>;
+    /** Append a summary of all finished steps to `profiler/<name>.md` */
     store: () => Promise<void>;
+};
+
+type ProfilerOptions = {
+    /**
+     * Called after each step, for example to print or save it immediately.
+     * `measure` waits for it, and `store` waits for the ones of `stop`. They
+     * throw its errors, but never instead of an error of the measured call.
+     */
+    onRecord?: (entry: {
+        label: string;
+        seconds: number;
+    }) => void | Promise<void>;
 };
 
 type Logger = {

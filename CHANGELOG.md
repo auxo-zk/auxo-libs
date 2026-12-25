@@ -1,5 +1,23 @@
 # Changelog
 
+## 2.3.0
+
+Existing verification keys don't change.
+
+### Added
+
+-   Contracts that call each other: `Utils.prepareCaller` sets up a contract that calls another one protected by `requireCaller`, with `callerPermissions`. `lockedPermissions` and `initializeAccount` create accounts whose permissions can never change
+-   `Utils.requireState` and `Utils.requireStateAt` read the state of another account in a method, without another proof
+-   Circuit helpers in `Utils`: `lengthMask`, `maskPoint`, `select`, `selectPoint`, `toPoints`, `toCoordinates`, `getOffset` and `calculateSubtreeRoot`
+-   `ProcessPool` in `@auxo-dev/auxo-libs/node`: run jobs, such as proofs, in parallel processes
+-   `getProfiler`: `measure` times a call, even if it throws, and calls can overlap. The `onRecord` option is called after each step, to print or save it immediately
+
+### Changed
+
+-   `getProfiler` keeps every run of a label, so `times[label]` is now an array: replace `times[label].end` with `times[label][0].end`
+-   `store()` writes one row for each label with its total, number of runs, average and slowest run, and leaves out steps that didn't finish
+-   The `Profiler` type has a new method `measure`, which your own implementations need too
+
 ## 2.2.0 (2026-12-25)
 
 Existing verification keys don't change.

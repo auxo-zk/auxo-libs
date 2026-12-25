@@ -5,6 +5,7 @@
 import * as fs from 'fs/promises';
 import { BabyStepTable } from './ecelgamal/discrete-log.js';
 
+export { ProcessPool } from './processPool.js';
 export { prepareBabySteps, loadBabySteps };
 
 /** Generates a baby step table of `numSteps` steps and saves it to `file`. */

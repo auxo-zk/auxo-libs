@@ -1,7 +1,29 @@
+export {
+    callerPermissions,
+    initializeAccount,
+    lockedPermissions,
+    prepareCaller,
+    requireState,
+    requireStateAt,
+} from './account.js';
+
 export { getProfiler, getMemoryUsage } from './benchmark.js';
 
 export {
+    calculateSubtreeRoot,
+    getOffset,
+    lengthMask,
+    maskPoint,
+    select,
+    selectPoint,
+    toCoordinates,
+    toPoints,
+} from './circuit.js';
+
+export {
     Profiler,
+    ProfilerOptions,
+    ProfilerRun,
     Logger,
     Program,
     Config,
