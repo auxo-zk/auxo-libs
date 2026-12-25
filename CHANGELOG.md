@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.2.0
+## 2.2.0 (2026-12-25)
 
 Existing verification keys don't change.
 
